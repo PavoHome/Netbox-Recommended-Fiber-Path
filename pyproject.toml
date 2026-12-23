@@ -1,0 +1,61 @@
+# See PEP 518 / PEP 621 for the spec of this file
+# https://packaging.python.org/en/latest/specifications/pyproject-toml/
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netbox-recommend-fiber-path"
+version = "4.5.0"
+authors = [
+    {name = "PavoHome"},
+]
+description = "A NetBox plugin to recommend, visualize, and create optimal fiber paths."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.12"
+dependencies = [
+    "svgwrite",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Django",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Telecommunications Industry",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.optional-dependencies]
+test = [
+    "black==24.3.0",
+    "check-manifest==0.49",
+    "flake8",
+    "flake8-pyproject",
+    "pre-commit==3.7.0",
+    "pytest==8.1.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/PavoHome/Netbox-Recommended-Fiber-Path"
+Documentation = "https://github.com/PavoHome/Netbox-Recommended-Fiber-Path/blob/main/README.md"
+Source = "https://github.com/PavoHome/Netbox-Recommended-Fiber-Path"
+Tracker = "https://github.com/PavoHome/Netbox-Recommended-Fiber-Path/issues"
+
+[project.entry-points.netbox_plugins]
+netbox_recommend_fiber_path = "netbox_recommend_fiber_path"
+
+[tool.black]
+line-length = 120
+target-version = ["py312", "py313", "py314"]
+
+[tool.setuptools.packages.find]
+include = ["netbox_recommend_fiber_path*"]
+
+[tool.setuptools.package-data]
+netbox_recommend_fiber_path = ["templates/**"]
