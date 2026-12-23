@@ -1,0 +1,339 @@
+<!-- templates/netbox_recommend_fiber_path/settings.html -->
+{% extends 'base/layout.html' %}
+{% load form_helpers %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <h3 class="panel-title">
+                        <i class="mdi mdi-cog"></i>
+                        User Settings - Site Preferences
+                    </h3>
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <!-- Settings Form -->
+                            <form method="post">
+                                {% csrf_token %}
+                                
+                                <div class="form-group">
+                                    <p class="help-block">
+                                        <strong>Customize your site visibility:</strong><br>
+                                        Select the sites you want to work with. This filters the source and destination
+                                        device dropdowns in the fiber path recommender as well as the recent paths list
+                                        on the home dashboard.
+                                    </p>
+                                </div>
+                                
+                                <div class="form-group">
+                                    {{ form.sites.label_tag }}
+                                    {% if form.sites.help_text %}
+                                        <p class="help-block">{{ form.sites.help_text }}</p>
+                                    {% endif %}
+                                    
+                                    <!-- Search box for filtering sites -->
+                                    <div class="form-group" style="margin-bottom: 10px;">
+                                        <input type="text" id="site-search" class="form-control" placeholder="🔍 Search sites..." style="max-width: 400px;">
+                                    </div>
+                                    
+                                    <!-- Site selection with organized layout -->
+                                    <div class="checkbox-container" style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 15px; border-radius: 4px; background-color: #f9f9f9;">
+                                        <!-- Select all/none buttons will be inserted here by JavaScript -->
+                                        <div id="checkbox-list">
+                                            {% for choice in form.sites %}
+                                                <div class="checkbox site-checkbox" data-site-name="{{ choice.choice_label|lower }}">
+                                                    {{ choice.tag }}
+                                                    <label for="{{ choice.id_for_label }}" style="font-weight: normal; cursor: pointer;">
+                                                        <span class="site-name">{{ choice.choice_label }}</span>
+                                                    </label>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                        <div id="no-results" style="display: none; padding: 10px; text-align: center; color: #999;">
+                                            No sites found matching your search.
+                                        </div>
+                                    </div>
+                                    
+                                    {% if form.sites.errors %}
+                                        <div class="text-danger">
+                                            {{ form.sites.errors }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="form-group">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="mdi mdi-content-save"></i>
+                                        Save Preferences
+                                    </button>
+                                    <a href="{% url 'plugins:netbox_recommend_fiber_path:home' %}" class="btn btn-default">
+                                        <i class="mdi mdi-arrow-left"></i>
+                                        Back to Home
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <!-- Current Settings Summary -->
+                            <div class="panel panel-info">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title">Current Settings</h4>
+                                </div>
+                                <div class="panel-body">
+                                    {% if has_preferences %}
+                                        <p><strong>Selected Sites:</strong> {{ current_sites|length }} of {{ total_sites }}</p>
+                                        <ul class="list-unstyled">
+                                            {% for site in current_sites %}
+                                                <li>
+                                                    <i class="mdi mdi-map-marker"></i>
+                                                    <a href="{% url 'dcim:site' pk=site.pk %}">{{ site.name }}</a>
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% else %}
+                                        <p class="text-muted">
+                                            <i class="mdi mdi-information"></i>
+                                            No specific site preferences set. All {{ total_sites }} sites are visible.
+                                        </p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <!-- Help Information -->
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title">How it works</h4>
+                                </div>
+                                <div class="panel-body">
+                                    <ul class="list-unstyled">
+                                        <li>
+                                            <i class="mdi mdi-filter"></i>
+                                            <strong>Filtering:</strong> Only devices and recent paths from selected sites will appear in the recommender and dashboard.
+                                        </li>
+                                        <li>
+                                            <i class="mdi mdi-account-circle"></i>
+                                            <strong>Personal:</strong> These settings are unique to your user account.
+                                        </li>
+                                        <li>
+                                            <i class="mdi mdi-content-save"></i>
+                                            <strong>Persistent:</strong> Your preferences are saved and will be remembered between sessions.
+                                        </li>
+                                        <li>
+                                            <i class="mdi mdi-select-all"></i>
+                                            <strong>Default:</strong> If no sites are selected, all sites will be shown.
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.checkbox-container {
+    background-color: #fff !important;
+}
+
+.checkbox-container .checkbox {
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    display: inline-block;
+    width: auto;
+    border: 1px solid #ccc;
+    background-color: #ffffff;
+}
+
+.checkbox-container .checkbox:hover {
+    background-color: #e8f4f8;
+    border-color: #007bff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.checkbox-container .checkbox label {
+    font-weight: normal;
+    margin-bottom: 0;
+    padding-left: 6px;
+    cursor: pointer;
+    display: inline;
+    font-size: 14px;
+    color: #333;
+}
+
+.checkbox-container .checkbox input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    vertical-align: middle;
+    margin: 0;
+}
+
+.checkbox-container .checkbox input[type="checkbox"]:checked {
+    accent-color: #0056b3;
+}
+
+.checkbox-container .checkbox input[type="checkbox"]:checked + label {
+    font-weight: 600;
+    color: #0056b3;
+}
+
+.checkbox-container .checkbox.checked-checkbox {
+    background-color: #d1ecf1;
+    border-color: #0056b3;
+    border-width: 2px;
+}
+
+#site-search {
+    border: 2px solid #007bff;
+    font-size: 14px;
+}
+
+.checkbox-header {
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #dee2e6;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+#checkbox-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    row-gap: 8px;
+}
+
+#selected-count {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0056b3;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const checkboxContainer = document.querySelector('.checkbox-container');
+    const checkboxList = document.getElementById('checkbox-list');
+    const searchInput = document.getElementById('site-search');
+    const noResults = document.getElementById('no-results');
+    
+    // Add header with select all/none buttons
+    const header = document.createElement('div');
+    header.className = 'checkbox-header';
+    
+    const selectAllBtn = document.createElement('button');
+    selectAllBtn.type = 'button';
+    selectAllBtn.className = 'btn btn-sm btn-primary';
+    selectAllBtn.innerHTML = '<i class="mdi mdi-checkbox-multiple-marked"></i> Select All';
+    
+    const selectNoneBtn = document.createElement('button');
+    selectNoneBtn.type = 'button';
+    selectNoneBtn.className = 'btn btn-sm btn-default';
+    selectNoneBtn.innerHTML = '<i class="mdi mdi-checkbox-multiple-blank-outline"></i> Clear All';
+    
+    const selectedCount = document.createElement('span');
+    selectedCount.className = 'text-muted';
+    selectedCount.style.marginLeft = 'auto';
+    selectedCount.style.alignSelf = 'center';
+    selectedCount.id = 'selected-count';
+    
+    header.appendChild(selectAllBtn);
+    header.appendChild(selectNoneBtn);
+    header.appendChild(selectedCount);
+    checkboxList.insertBefore(header, checkboxList.firstChild);
+    
+    // Function to update selected count
+    function updateSelectedCount() {
+        const checkboxes = checkboxList.querySelectorAll('input[type="checkbox"]');
+        const checked = Array.from(checkboxes).filter(cb => cb.checked).length;
+        const total = checkboxes.length;
+        selectedCount.textContent = `${checked} of ${total} selected`;
+    }
+    
+    // Add functionality
+    selectAllBtn.addEventListener('click', function() {
+        const visibleCheckboxes = checkboxList.querySelectorAll('.site-checkbox:not([style*="display: none"]) input[type="checkbox"]');
+        visibleCheckboxes.forEach(function(cb) {
+            cb.checked = true;
+            const wrapper = cb.closest('.checkbox');
+            if (wrapper) {
+                wrapper.classList.add('checked-checkbox');
+            }
+        });
+        updateSelectedCount();
+    });
+
+    selectNoneBtn.addEventListener('click', function() {
+        const checkboxes = checkboxList.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(function(cb) {
+            cb.checked = false;
+            const wrapper = cb.closest('.checkbox');
+            if (wrapper) {
+                wrapper.classList.remove('checked-checkbox');
+            }
+        });
+        updateSelectedCount();
+    });
+    
+    // Add search functionality
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const siteCheckboxes = document.querySelectorAll('.site-checkbox');
+        let visibleCount = 0;
+        
+        siteCheckboxes.forEach(function(checkbox) {
+            const siteName = checkbox.getAttribute('data-site-name');
+            if (siteName.includes(searchTerm)) {
+                checkbox.style.display = '';
+                visibleCount++;
+            } else {
+                checkbox.style.display = 'none';
+            }
+        });
+        
+        // Show/hide no results message
+        if (visibleCount === 0) {
+            noResults.style.display = 'block';
+        } else {
+            noResults.style.display = 'none';
+        }
+    });
+    
+    // Update count on checkbox change
+    checkboxList.addEventListener('change', function(e) {
+        if (e.target.type === 'checkbox') {
+            updateSelectedCount();
+            // Add visual indicator to checked checkboxes
+            const checkbox = e.target.closest('.checkbox');
+            if (e.target.checked) {
+                checkbox.classList.add('checked-checkbox');
+            } else {
+                checkbox.classList.remove('checked-checkbox');
+            }
+        }
+    });
+    
+    // Initial count and visual state
+    updateSelectedCount();
+    
+    // Add checked class to initially checked boxes
+    const allCheckboxes = checkboxList.querySelectorAll('input[type="checkbox"]');
+    allCheckboxes.forEach(function(cb) {
+        if (cb.checked) {
+            cb.closest('.checkbox').classList.add('checked-checkbox');
+        }
+    });
+});
+</script>
+{% endblock %}

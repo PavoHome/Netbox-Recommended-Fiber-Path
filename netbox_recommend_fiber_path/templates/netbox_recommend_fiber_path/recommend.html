@@ -1,0 +1,635 @@
+{% extends 'base/layout.html' %}
+
+{% block content %}
+<style>
+/* Make SVG visualizations responsive and match NetBox cable trace layout */
+.fiber-path-svg svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+.fiber-path-svg {
+    text-align: center;
+}
+</style>
+
+<div id="success-alert" class="alert alert-success" style="display: none;">
+    <strong>Success!</strong> <span id="success-message"></span>
+    <a id="view-path-link" href="#" class="btn btn-sm btn-primary ml-3">View Path</a>
+</div>
+
+<div id="error-alert" class="alert alert-danger" style="display: none;">
+    <strong>Error:</strong> <span id="error-message"></span>
+</div>
+
+<h2 class="mb-4">
+    Recommend Fiber Path
+    <a href="{% url 'plugins:netbox_recommend_fiber_path:documentation' %}" class="btn btn-outline-info btn-sm ms-2" title="How does this work? Click for full documentation.">
+        <i class="mdi mdi-information-outline"></i> Help
+    </a>
+</h2>
+
+<div class="container">
+    <form method="post" id="recommend-fiber-path-form" class="mb-4">
+        {% csrf_token %}
+
+        <div class="row">
+            <!-- Source and Destination side-by-side -->
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label for="{{ form.source_device.id_for_label }}">{{ form.source_device.label }}</label>
+                    {{ form.source_device }}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label for="{{ form.destination_device.id_for_label }}">{{ form.destination_device.label }}</label>
+                    {{ form.destination_device }}
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Max Jumps and Fiber Type side-by-side -->
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label for="{{ form.max_jumps.id_for_label }}">{{ form.max_jumps.label }}</label>
+                    {{ form.max_jumps }}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label for="{{ form.fiber_type.id_for_label }}">{{ form.fiber_type.label }}</label>
+                    {{ form.fiber_type }}
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Strand Count field -->
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label for="{{ form.strand_count.id_for_label }}">{{ form.strand_count.label }}</label>
+                    {{ form.strand_count }}
+                    {% if form.strand_count.help_text %}
+                        <small class="form-text text-muted">{{ form.strand_count.help_text }}</small>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Distinct Paths Check with Button Toggle -->
+        <div class="btn-group btn-group-toggle mt-3" data-toggle="buttons">
+            <label class="btn btn-outline-primary {% if form.two_paths.value %}active{% endif %}">
+                {{ form.two_paths }}
+                Find Two Distinct Paths
+            </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary mt-3">Find Path</button>
+    </form>
+</div>
+
+<!-- Display Form Errors if Any -->
+{% if form.errors %}
+<div class="alert alert-danger mt-3">
+    <ul>
+        {% for field in form %}
+            {% for error in field.errors %}
+                <li>{{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+        {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<!-- No-path diagnostic banner -->
+{% if no_path_diagnostic %}
+<div class="alert alert-warning mt-4">
+    <h5 class="alert-heading">
+        <i class="mdi mdi-alert-circle-outline"></i>
+        No {{ no_path_diagnostic.fiber_type_label }} path found
+    </h5>
+    <p class="mb-1">
+        Could not find a fiber path from
+        <strong>{{ no_path_diagnostic.source }}</strong> to
+        <strong>{{ no_path_diagnostic.destination }}</strong>
+        within {{ no_path_diagnostic.max_jumps }} jumps.
+    </p>
+    <hr>
+    <p class="mb-1"><strong>Diagnostic details:</strong></p>
+    <ul class="mb-1">
+        {% for reason in no_path_diagnostic.reasons %}
+        <li>{{ reason }}</li>
+        {% endfor %}
+    </ul>
+    <p class="mb-0 text-muted">
+        <small>
+            Graph contains {{ no_path_diagnostic.total_graph_devices }} {{ no_path_diagnostic.fiber_type|upper }} devices.
+            Source has {{ no_path_diagnostic.source_neighbor_count }} neighbor{{ no_path_diagnostic.source_neighbor_count|pluralize }},
+            destination has {{ no_path_diagnostic.destination_neighbor_count }} neighbor{{ no_path_diagnostic.destination_neighbor_count|pluralize }}.
+        </small>
+    </p>
+</div>
+{% endif %}
+
+<!-- Switch-to-ODF Resolution Info -->
+{% if source_is_switch or destination_is_switch %}
+<div class="alert alert-info mt-4">
+    <h5 class="alert-heading">
+        <i class="mdi mdi-swap-horizontal"></i> Switch-to-ODF Resolution
+    </h5>
+    {% if source_is_switch %}
+    <p class="mb-1">
+        <strong>Source:</strong> {{ source_device.name }}
+        ({{ source_device.role }})
+        &rarr; resolved to ODF
+        {% if source_odf %}
+            <a href="{% url 'dcim:device' pk=source_odf.pk %}">{{ source_odf.name }}</a>
+        {% else %}
+            <span class="text-danger">no nearby ODF found</span>
+        {% endif %}
+        {% if source_odfs_tried %}
+            <small class="text-muted">({{ source_odfs_tried|length }} nearby ODF{{ source_odfs_tried|length|pluralize }} evaluated)</small>
+        {% endif %}
+    </p>
+    {% endif %}
+    {% if destination_is_switch %}
+    <p class="mb-1">
+        <strong>Destination:</strong> {{ destination_device.name }}
+        ({{ destination_device.role }})
+        &rarr; resolved to ODF
+        {% if destination_odf %}
+            <a href="{% url 'dcim:device' pk=destination_odf.pk %}">{{ destination_odf.name }}</a>
+        {% else %}
+            <span class="text-danger">no nearby ODF found</span>
+        {% endif %}
+        {% if destination_odfs_tried %}
+            <small class="text-muted">({{ destination_odfs_tried|length }} nearby ODF{{ destination_odfs_tried|length|pluralize }} evaluated)</small>
+        {% endif %}
+    </p>
+    {% endif %}
+    {% if path2 %}
+        {% if source_odf2 or destination_odf2 %}
+        <hr>
+        <p class="mb-0"><strong>Path 2 uses:</strong>
+            {% if source_is_switch and source_odf2 %}
+                Source ODF: <a href="{% url 'dcim:device' pk=source_odf2.pk %}">{{ source_odf2.name }}</a>{% if destination_is_switch and destination_odf2 %}, {% endif %}
+            {% endif %}
+            {% if destination_is_switch and destination_odf2 %}
+                Dest ODF: <a href="{% url 'dcim:device' pk=destination_odf2.pk %}">{{ destination_odf2.name }}</a>
+            {% endif %}
+        </p>
+        {% endif %}
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Display Fiber Path(s) and SVG(s) if Available -->
+{% if path or path2 %}
+<div class="container mt-4">
+    <div class="alert alert-info mt-2">
+        <strong>Fiber Type Used:</strong>
+        {% if fiber_type == "mmf" %}Multimode (MM){% else %}Singlemode (SM){% endif %}
+        &middot;
+        <strong>Strands:</strong>
+        {% if strand_count == 1 %}Simplex (1 strand){% else %}Duplex (2 strands){% endif %}
+    </div>
+    <!-- Connected Device and Port Fields: only show after a path is found -->
+    {% if path %}
+    <div class="mb-4" id="connection-fields">
+      <h4>Connected Devices and Ports</h4>
+      <div class="row">
+        <div class="col-md-6">
+          <!-- Connected Source Device -->
+          <div class="form-group">
+            <label for="connected_source_device">Connected Source Device</label>
+            <select id="connected_source_device" name="connected_source_device" class="form-control">
+              <option value="">None Selected</option>
+              {% for device in same_location_source_devices %}
+              <option value="{{ device.id }}">{{ device.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="connected_source_port">Select Source Port</label>
+            <select id="connected_source_port" name="connected_source_port" class="form-control">
+              <option value="">None Selected</option>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <!-- Connected Destination Device -->
+          <div class="form-group">
+            <label for="connected_destination_device">Connected Destination Device</label>
+            <select id="connected_destination_device" name="connected_destination_device" class="form-control">
+              <option value="">None Selected</option>
+              {% for device in same_location_destination_devices %}
+              <option value="{{ device.id }}">{{ device.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="connected_destination_port">Select Destination Port</label>
+            <select id="connected_destination_port" name="connected_destination_port" class="form-control">
+              <option value="">None Selected</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <h3 class="mb-3">Recommended Fiber Path(s)</h3>
+
+    <!-- First Path -->
+    {% if path %}
+    <div class="row mb-4">
+        <div class="col-md-5">
+            {% if svg_data %}
+            <div class="text-center my-3">
+                <div class="fiber-path-svg">
+                    {{ svg_data|safe }}
+                </div>
+                <div>
+                    <button class="btn btn-outline-primary btn-sm my-2" onclick="downloadSVG(this)">
+                        <i class="mdi mdi-file-download"></i> Download SVG
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        <div class="col-md-5">
+            <h4>Path 1</h4>
+            <ol>
+                {% if path_display %}
+                    {% for item in path_display %}
+                    <li>{{ item.port.device.name }} - Port{% if item.partner_name %}s{% endif %}: {{ item.ports_label }}</li>
+                    {% endfor %}
+                {% else %}
+                    {% for p in path %}
+                    <li>{{ p.device.name }} - Port: {{ p.name }}</li>
+                    {% endfor %}
+                {% endif %}
+            </ol>
+        </div>
+        <div class="col-md-2">
+            <button type="button" class="btn btn-success mt-2 save-path-btn" data-path="{% for p in path %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">Save Path 1</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Second Path -->
+    {% if not path2 and path and form.two_paths.value %}
+    <div class="alert alert-warning mt-3">
+        <i class="mdi mdi-alert-outline"></i>
+        <strong>No second distinct path found.</strong>
+        All alternative routes use the same intermediate ODFs as Path 1.
+        Try increasing the max jumps or check if alternative fiber routes exist in the infrastructure.
+    </div>
+    {% endif %}
+    {% if path2 %}
+    <div class="row mb-4">
+        <div class="col-md-5">
+            {% if svg_data2 %}
+            <div class="text-center my-3">
+                <div class="fiber-path-svg">
+                    {{ svg_data2|safe }}
+                </div>
+                <div>
+                    <button class="btn btn-outline-primary btn-sm my-2" onclick="downloadSVG(this)">
+                        <i class="mdi mdi-file-download"></i> Download SVG
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        <div class="col-md-5">
+            <h4>Path 2</h4>
+            <ol>
+                {% if path_display2 %}
+                    {% for item in path_display2 %}
+                    <li>{{ item.port.device.name }} - Port{% if item.partner_name %}s{% endif %}: {{ item.ports_label }}</li>
+                    {% endfor %}
+                {% else %}
+                    {% for p in path2 %}
+                    <li>{{ p.device.name }} - Port: {{ p.name }}</li>
+                    {% endfor %}
+                {% endif %}
+            </ol>
+        </div>
+        <div class="col-md-2">
+            <button type="button" class="btn btn-success mt-2 save-path-btn" data-path="{% for p in path2 %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">Save Path 2</button>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<script>
+    // Download SVG from the nearest fiber-path-svg container
+    function downloadSVG(button) {
+        // Walk up to the common parent (.text-center) and find the SVG inside .fiber-path-svg
+        var parent = button.closest('.text-center');
+        var svgEl = parent ? parent.querySelector('.fiber-path-svg svg') : null;
+        if (!svgEl) {
+            // Fallback: search the entire enclosing .row
+            var row = button.closest('.row');
+            svgEl = row ? row.querySelector('.fiber-path-svg svg') : null;
+        }
+        if (!svgEl) {
+            alert('No SVG found to download');
+            return;
+        }
+        var svgData = new XMLSerializer().serializeToString(svgEl);
+        var blob = new Blob([svgData], { type: 'image/svg+xml' });
+        var url = window.URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'fiber-path-' + new Date().getTime() + '.svg';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        var NON_CONNECTABLE_TYPES = ["virtual", "lag", "loopback", "ieee802.15.1", "bridge"];
+
+        function isInterfaceAvailable(intf) {
+            if (!intf) {
+                return false;
+            }
+            // Exclude non-physical / non-connectable types
+            var typeVal = intf.type && (intf.type.value || intf.type);
+            if (typeVal && NON_CONNECTABLE_TYPES.indexOf(String(typeVal)) !== -1) {
+                return false;
+            }
+            if (intf.cable || intf.mark_connected) {
+                return false;
+            }
+            if (Array.isArray(intf.connected_endpoints) && intf.connected_endpoints.length > 0) {
+                return false;
+            }
+            if (Array.isArray(intf.link_peers) && intf.link_peers.length > 0) {
+                return false;
+            }
+            return true;
+        }
+
+        function resetPortSelect(selectEl) {
+            if (!selectEl) {
+                return;
+            }
+            if (selectEl.tomselect) {
+                selectEl.tomselect.clear();
+                selectEl.tomselect.clearOptions();
+            } else {
+                selectEl.innerHTML = "";
+                selectEl.add(new Option("None Selected", ""));
+            }
+        }
+
+        function addAvailableInterfaces(selectEl, interfaces) {
+            if (!selectEl) {
+                return;
+            }
+            var ts = selectEl.tomselect;
+            if (ts) {
+                ts.addOption({value: "", text: "None Selected"});
+            } else {
+                selectEl.innerHTML = "";
+                selectEl.add(new Option("None Selected", ""));
+            }
+            var availableCount = 0;
+            if (interfaces) {
+                interfaces.forEach(function(intf) {
+                    if (isInterfaceAvailable(intf)) {
+                        if (ts) {
+                            ts.addOption({value: intf.id, text: intf.display});
+                        } else {
+                            selectEl.add(new Option(intf.display, intf.id));
+                        }
+                        availableCount += 1;
+                    }
+                });
+            }
+            if (availableCount === 0) {
+                if (ts) {
+                    ts.addOption({value: "", text: "No free interfaces found", disabled: true});
+                } else {
+                    var emptyOpt = new Option("No free interfaces found", "");
+                    emptyOpt.disabled = true;
+                    selectEl.add(emptyOpt);
+                }
+            }
+            if (ts) {
+                ts.refreshOptions(false);
+            }
+        }
+
+        var interfacesApiBase = "{% url 'dcim-api:interface-list' %}";
+
+        function bindDevicePortLoader(deviceSelectEl, portSelectEl) {
+            if (!deviceSelectEl || !portSelectEl) {
+                return;
+            }
+            deviceSelectEl.addEventListener("change", function() {
+                var deviceId = deviceSelectEl.value;
+                resetPortSelect(portSelectEl);
+                if (!deviceId) {
+                    return;
+                }
+                var apiUrl = interfacesApiBase + "?device_id=" + encodeURIComponent(deviceId) + "&limit=0";
+                fetch(apiUrl, { credentials: "same-origin" })
+                    .then(function(response) {
+                        if (!response.ok) {
+                            throw new Error("HTTP error: " + response.status);
+                        }
+                        return response.json();
+                    })
+                    .then(function(data) {
+                        addAvailableInterfaces(portSelectEl, data.results);
+                    })
+                    .catch(function(error) {
+                        console.error("Error fetching interfaces:", error);
+                    });
+            });
+        }
+
+        var sourceDeviceSelect = document.getElementById("connected_source_device");
+        var sourcePortSelectElement = document.getElementById("connected_source_port");
+        var destinationDeviceSelect = document.getElementById("connected_destination_device");
+        var destinationPortSelectElement = document.getElementById("connected_destination_port");
+
+        bindDevicePortLoader(sourceDeviceSelect, sourcePortSelectElement);
+        bindDevicePortLoader(destinationDeviceSelect, destinationPortSelectElement);
+
+        // Auto-select switch devices in Connected Device dropdowns and trigger port loading
+        function autoSelectDevice(el, devId, devName) {
+            if (!el || !devId) {
+                return;
+            }
+            var ts = el.tomselect;
+            if (ts) {
+                ts.addOption({value: devId, text: devName});
+                ts.setValue(devId, true);
+                el.dispatchEvent(new Event("change"));
+            } else {
+                var found = false;
+                for (var i = 0; i < el.options.length; i++) {
+                    if (el.options[i].value === devId) {
+                        el.selectedIndex = i;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    el.add(new Option(devName, devId, true, true));
+                }
+                el.dispatchEvent(new Event("change"));
+            }
+        }
+
+        {% if source_is_switch and source_device %}
+        autoSelectDevice(sourceDeviceSelect, "{{ source_device.pk|escapejs }}", "{{ source_device.name|escapejs }}");
+        {% endif %}
+        {% if destination_is_switch and destination_device %}
+        autoSelectDevice(destinationDeviceSelect, "{{ destination_device.pk|escapejs }}", "{{ destination_device.name|escapejs }}");
+        {% endif %}
+
+        // Save Path button event handler: attaches to all buttons with class "save-path-btn"
+        var saveButtons = document.querySelectorAll(".save-path-btn");
+        saveButtons.forEach(function(button) {
+            var originalLabel = button.textContent.trim();
+            button.addEventListener("click", function() {
+                button.disabled = true;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+
+                var pathDataCSV = button.getAttribute("data-path");
+                var pathData = pathDataCSV ? pathDataCSV.split(",").filter(Boolean) : [];
+
+                var fiberTypeValue = "{{ fiber_type|default:'smf'|escapejs }}";
+                if (!fiberTypeValue) {
+                    var fiberTypeSelect = document.getElementById("id_fiber_type");
+                    fiberTypeValue = fiberTypeSelect ? fiberTypeSelect.value : "smf";
+                }
+
+                var strandCountValue = parseInt("{{ strand_count|default:2 }}", 10) || 2;
+                var sourcePort = sourcePortSelectElement ? sourcePortSelectElement.value : "";
+                var destinationPort = destinationPortSelectElement ? destinationPortSelectElement.value : "";
+
+                var payload = {
+                    path: pathData,
+                    fiber_type: fiberTypeValue,
+                    strand_count: strandCountValue,
+                    connected_source_port: sourcePort,
+                    connected_destination_port: destinationPort
+                };
+
+                var csrfToken = getCsrfToken();
+                var headers = {
+                    "Content-Type": "application/json"
+                };
+                if (csrfToken) {
+                    headers["X-CSRFToken"] = csrfToken;
+                }
+
+                fetch("{% url 'plugins:netbox_recommend_fiber_path:save_fiber_path' %}", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                })
+                .then(function(response) {
+                    return response.json().catch(function() {
+                        return { success: false, error: "HTTP error: " + response.status };
+                    }).then(function(data) {
+                        if (!response.ok && data.success !== false) {
+                            data.success = false;
+                            data.error = data.error || ("HTTP error: " + response.status);
+                        }
+                        return data;
+                    });
+                })
+                .then(function(data) {
+                    button.disabled = false;
+                    button.textContent = originalLabel;
+
+                    if (data.success) {
+                        var successAlert = document.getElementById("success-alert");
+                        var successMessage = document.getElementById("success-message");
+                        var viewPathLink = document.getElementById("view-path-link");
+
+                        successMessage.textContent = data.message || "Path saved successfully!";
+                        successAlert.style.display = "block";
+                        document.getElementById("error-alert").style.display = "none";
+
+                        if (data.redirect) {
+                            viewPathLink.href = data.redirect;
+                            viewPathLink.style.display = "inline-block";
+                        } else {
+                            viewPathLink.style.display = "none";
+                        }
+
+                        window.scrollTo(0, 0);
+
+                        if (data.redirect) {
+                            setTimeout(function() {
+                                window.location.href = data.redirect;
+                            }, 3000);
+                        }
+                    } else {
+                        var errorAlert = document.getElementById("error-alert");
+                        var errorMessage = document.getElementById("error-message");
+
+                        errorMessage.textContent = data.error || "An unknown error occurred";
+                        errorAlert.style.display = "block";
+                        document.getElementById("success-alert").style.display = "none";
+                        window.scrollTo(0, 0);
+                    }
+                })
+                .catch(function(error) {
+                    button.disabled = false;
+                    button.textContent = originalLabel;
+
+                    var errorAlert = document.getElementById("error-alert");
+                    var errorMessage = document.getElementById("error-message");
+
+                    errorMessage.textContent = "Network error: " + error.message;
+                    errorAlert.style.display = "block";
+                    console.error("Error saving path:", error);
+                });
+            });
+        });
+
+        function getCsrfToken() {
+            var tokenInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+            if (tokenInput && tokenInput.value) {
+                return tokenInput.value;
+            }
+            return getCookie("csrftoken");
+        }
+
+        function getCookie(name) {
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== "") {
+                var cookies = document.cookie.split(";");
+                for (var i = 0; i < cookies.length; i++) {
+                    var cookie = cookies[i].trim();
+                    if (cookie.startsWith(name + "=")) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    });
+</script>
+
+{% endblock %}

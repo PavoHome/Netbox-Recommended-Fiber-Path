@@ -1,0 +1,939 @@
+{% extends 'base/layout.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+/* Documentation page styles */
+.doc-section {
+    margin-bottom: 2rem;
+}
+.doc-section .card {
+    border-left: 4px solid #0d6efd;
+}
+.doc-section .card-header {
+    cursor: pointer;
+    user-select: none;
+}
+.doc-section .card-header:hover {
+    background-color: rgba(13, 110, 253, 0.05);
+}
+.doc-section .card-header .collapse-icon {
+    transition: transform 0.2s;
+}
+.doc-section .card-header.collapsed .collapse-icon {
+    transform: rotate(-90deg);
+}
+.doc-prereq {
+    border-left-color: #dc3545 !important;
+}
+.doc-usage {
+    border-left-color: #198754 !important;
+}
+.doc-algo {
+    border-left-color: #6f42c1 !important;
+}
+.doc-fields {
+    border-left-color: #fd7e14 !important;
+}
+.doc-troubleshoot {
+    border-left-color: #ffc107 !important;
+}
+.doc-screenshot {
+    border-left-color: #0dcaf0 !important;
+}
+.doc-tags {
+    border-left-color: #20c997 !important;
+}
+.step-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #0d6efd;
+    color: #fff;
+    font-weight: bold;
+    font-size: 0.85rem;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+.feature-icon {
+    font-size: 2rem;
+    color: #0d6efd;
+    margin-bottom: 0.5rem;
+}
+.version-badge {
+    font-size: 0.75rem;
+    vertical-align: middle;
+}
+.diagram-placeholder {
+    background: linear-gradient(135deg, #f8f9fa 25%, #e9ecef 100%);
+    border: 2px dashed #adb5bd;
+    border-radius: 8px;
+    padding: 2rem;
+    text-align: center;
+    color: #6c757d;
+}
+.diagram-placeholder .mdi {
+    font-size: 3rem;
+    display: block;
+    margin-bottom: 0.5rem;
+}
+kbd {
+    background-color: #212529;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.85em;
+}
+</style>
+
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1>
+                <i class="mdi mdi-book-open-page-variant text-primary"></i>
+                Fiber Path Recommender — Documentation
+            </h1>
+            <p class="text-muted mb-0">
+                Version <span class="badge bg-primary version-badge">4.5.0</span>
+                &middot; NetBox 4.5+ compatible
+                &middot; Author: PavoHome
+            </p>
+        </div>
+        <div>
+            <a href="{% url 'plugins:netbox_recommend_fiber_path:home' %}" class="btn btn-outline-secondary">
+                <i class="mdi mdi-arrow-left"></i> Back to Home
+            </a>
+            <a href="{% url 'plugins:netbox_recommend_fiber_path:recommend_fiber_path' %}" class="btn btn-primary">
+                <i class="mdi mdi-map-marker-path"></i> Calculate Path
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick feature overview cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center p-3 h-100">
+                <div class="feature-icon"><i class="mdi mdi-map-marker-path"></i></div>
+                <h6>Intelligent Pathfinding</h6>
+                <small class="text-muted">BFS algorithm finds the shortest fiber route through your ODF infrastructure</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3 h-100">
+                <div class="feature-icon"><i class="mdi mdi-file-image"></i></div>
+                <h6>SVG Visualization</h6>
+                <small class="text-muted">NetBox-style cable trace diagrams with dark mode and clickable links</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3 h-100">
+                <div class="feature-icon"><i class="mdi mdi-swap-horizontal"></i></div>
+                <h6>Dual Path Support</h6>
+                <small class="text-muted">Find two distinct routes for high-availability connections</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3 h-100">
+                <div class="feature-icon"><i class="mdi mdi-cable-data"></i></div>
+                <h6>Auto Cable Creation</h6>
+                <small class="text-muted">Save paths to automatically create tagged cable records in NetBox</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Prerequisites -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-prereq">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapsePrereq" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-alert-circle-outline text-danger"></i> Prerequisites &amp; Requirements</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapsePrereq" class="collapse show">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="mdi mdi-server"></i> NetBox Environment</h6>
+                            <table class="table table-sm table-bordered">
+                                <tr><th style="width:40%">NetBox Version</th><td><strong>4.5+</strong> (uses PortMapping model)</td></tr>
+                                <tr><th>Python</th><td>3.12+</td></tr>
+                                <tr><th>Dependencies</th><td><code>svgwrite</code> Python library</td></tr>
+                            </table>
+
+                            <h6 class="mt-3"><i class="mdi mdi-tune"></i> Plugin Configuration (Optional)</h6>
+                            <p class="small mb-1">For hybrid ODFs with untyped RearPort cables where fiber type is stored on each FrontPort label, customize accepted spellings in <code>configuration.py</code>:</p>
+                            <pre class="bg-dark text-light p-2 rounded"><code>PLUGINS_CONFIG = {
+    "netbox_recommend_fiber_path": {
+        "hybrid_port_labels": {
+            "smf": ["Singlemode", "Singelmode"],
+            "mmf": ["Multimode"],
+        },
+    },
+}</code></pre>
+
+                            <h6 class="mt-3"><i class="mdi mdi-database-cog"></i> Custom Fields</h6>
+                            <p>The plugin stores path metadata on Cable and Rack objects using custom fields. After installation run:</p>
+                            <pre class="bg-dark text-light p-2 rounded"><code>python manage.py shell
+>>> from netbox_recommend_fiber_path.models import create_custom_fields
+>>> create_custom_fields()
+>>> exit()</code></pre>
+                            <p class="text-muted small">This creates the <code>fiber_path_*</code> custom fields on Cable and <code>rack_room_number</code> on Rack.</p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <h6><i class="mdi mdi-lan"></i> Infrastructure Requirements</h6>
+                            <ol class="mb-3">
+                                <li>
+                                    <strong>ODF Device Role</strong><br>
+                                    At least one Device Role must have the slug <kbd>odf</kbd>.<br>
+                                    <small class="text-muted">Organization → Device Roles → ensure slug = <code>odf</code></small>
+                                </li>
+                                <li class="mt-2">
+                                    <strong>ODF Devices with Front &amp; Rear Ports</strong><br>
+                                    Each ODF device must have <strong>FrontPort ↔ RearPort</strong> mappings defined on its device type.
+                                </li>
+                                <li class="mt-2">
+                                    <strong>Fiber Cables Between ODFs</strong><br>
+                                    RearPort-to-RearPort cables connecting your ODFs with type set to
+                                    <code>smf</code>, <code>smf-os2</code>, <code>mmf</code>, <code>mmf-om3</code>, <code>mmf-om4</code>, etc.
+                                </li>
+                                <li class="mt-2">
+                                    <strong>Devices Assigned to Locations/Racks</strong><br>
+                                    Location &amp; rack info enables the plugin to find ODFs in the same physical area.
+                                </li>
+                            </ol>
+
+                            <div class="alert alert-info mb-0">
+                                <i class="mdi mdi-lightbulb-outline"></i>
+                                <strong>Tip:</strong> Use <kbd>python verify_plugin.py</kbd> from the repo root to sanity-check your plugin installation.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: How to Use (Step by Step) -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-usage">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseUsage" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-shoe-print text-success"></i> Step-by-Step Usage Guide</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseUsage" class="collapse show">
+                <div class="card-body">
+
+                    <!-- Step 1 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">1</span>
+                        <div>
+                            <h6 class="mb-1">Open the Plugin</h6>
+                            <p class="mb-0">Navigate to <strong>Fiber Paths → Fiber Path Recommender</strong> in the NetBox main menu. You'll see the home dashboard with any recently created fiber paths.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">2</span>
+                        <div>
+                            <h6 class="mb-1">Click "Recommend Path"</h6>
+                            <p class="mb-0">This opens the path calculation form.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">3</span>
+                        <div>
+                            <h6 class="mb-1">Fill in the Form</h6>
+                            <table class="table table-sm table-bordered mt-1">
+                                <tr>
+                                    <th style="width:30%">Source Device</th>
+                                    <td>The ODF (or device) where the path <strong>starts</strong>. Usually the ODF closest to your source switch.</td>
+                                </tr>
+                                <tr>
+                                    <th>Destination Device</th>
+                                    <td>The ODF (or device) where the path <strong>ends</strong>. Filtered by your site preferences (see Settings).</td>
+                                </tr>
+                                <tr>
+                                    <th>Max Jumps</th>
+                                    <td>Maximum number of intermediate ODF devices the path may traverse. Typical values: <strong>3–5</strong>.</td>
+                                </tr>
+                                <tr>
+                                    <th>Fiber Type</th>
+                                    <td>
+                                        <strong>Singlemode (SM)</strong> — long distance, laser transmission.<br>
+                                        <strong>Multimode (MM)</strong> — short distance, LED transmission.<br>
+                                        <small class="text-muted">Sub-types like smf-os2, mmf-om3, mmf-om4 are matched automatically.</small>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Strand Count</th>
+                                    <td><strong>1</strong> = Simplex (BiDi SFPs), <strong>2</strong> = Duplex (standard).</td>
+                                </tr>
+                                <tr>
+                                    <th>Two Distinct Paths</th>
+                                    <td>Toggle to find a <strong>second, independent route</strong> for redundancy.</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">4</span>
+                        <div>
+                            <h6 class="mb-1">Click "Find Path"</h6>
+                            <p class="mb-0">The BFS algorithm searches the fiber graph. Results appear below the form.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 5 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">5</span>
+                        <div>
+                            <h6 class="mb-1">Review Results</h6>
+                            <p class="mb-1">You will see:</p>
+                            <ul class="mb-0">
+                                <li><strong>SVG Cable Trace</strong> — a NetBox-style diagram showing devices, FrontPorts, RearPorts, and cables with colour coding.</li>
+                                <li><strong>Port List</strong> — ordered list of Device → Port hops.</li>
+                                <li>If no path is found, a <span class="badge bg-warning text-dark">diagnostic panel</span> explains why (no neighbours, fiber type mismatch, etc.).</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Step 6 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">6</span>
+                        <div>
+                            <h6 class="mb-1">Optionally Select Connected Devices &amp; Ports</h6>
+                            <p class="mb-0">If you want end-to-end cables (switch → first ODF and last ODF → switch), select the source/destination devices and ports in the <em>Connected Devices and Ports</em> section.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 7 -->
+                    <div class="d-flex mb-3">
+                        <span class="step-number">7</span>
+                        <div>
+                            <h6 class="mb-1">Save the Path</h6>
+                            <p class="mb-0">Click <strong>"Save Path"</strong>. The plugin creates cable records in NetBox, tags them, and stores the SVG visualization. You'll be redirected to the SVG view page.</p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: How the Algorithm Works -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-algo">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseAlgo" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-graph-outline text-purple"></i> How the Algorithm Works</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseAlgo" class="collapse show">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-7">
+                            <h6>Two-Phase Pathfinding</h6>
+                            <p>The plugin uses a <strong>Breadth-First Search (BFS)</strong> across two layers:</p>
+
+                            <ol>
+                                <li>
+                                    <strong>Device Graph (Phase 1)</strong><br>
+                                    Builds a graph of ODF devices connected by RearPort cables.
+                                    Two devices are neighbours if:
+                                    <ul>
+                                        <li>They share a RearPort-to-RearPort cable of the required fiber type, <strong>or</strong></li>
+                                        <li>They are in the same rack (virtual edge — no cable needed), <strong>or</strong></li>
+                                        <li>Their racks share the same <code>rack_room_number</code> custom field (virtual edge), <strong>or</strong></li>
+                                        <li>They share matching device tags (virtual edge for explicit cross-rack/room connectivity).</li>
+                                    </ul>
+                                    BFS finds the shortest sequence of <em>devices</em> from source to destination.
+                                </li>
+                                <li class="mt-2">
+                                    <strong>Port Assembly (Phase 2)</strong><br>
+                                    For each pair of consecutive devices in the device path, the algorithm selects the specific <em>FrontPort → RearPort</em> chain:
+                                    <ul>
+                                        <li>Picks a free FrontPort on the near device.</li>
+                                        <li>Follows its RearPort mapping (via <code>PortMapping</code> on NetBox 4.5+).</li>
+                                        <li>Follows the cable to the far-end RearPort on the next device.</li>
+                                        <li>Maps back to the corresponding FrontPort.</li>
+                                    </ul>
+                                </li>
+                            </ol>
+
+                            <h6 class="mt-3">Validation &amp; Constraints</h6>
+                            <ul>
+                                <li>Every cable in the path must match the requested fiber type (including sub-types like <code>smf-os2</code>, <code>mmf-om4</code>).</li>
+                                <li>Ports must be free — a FrontPort is free if it has no cable; a RearPort can be shared across multiple FrontPort positions.</li>
+                                <li>The path length must be ≤ <em>Max Jumps</em>.</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="diagram-placeholder">
+                                <i class="mdi mdi-transit-connection-variant"></i>
+                                <strong>Path Example</strong>
+                                <hr>
+                                <pre class="text-start small mb-0" style="color: #495057;">
+Switch-1
+  └─► ODF-A  (FrontPort 1 → RearPort 1)
+          │  cable (smf-os2)
+      ODF-B  (RearPort 3 → FrontPort 3)
+  └─► ODF-B  (FrontPort 5 → RearPort 5)
+          │  cable (smf-os2)
+      ODF-C  (RearPort 2 → FrontPort 2)
+  └─► Switch-2</pre>
+                            </div>
+
+                            <div class="alert alert-secondary mt-3 mb-0">
+                                <i class="mdi mdi-information-outline"></i>
+                                <strong>Duplex paths</strong> allocate two consecutive FrontPorts per device for the two fiber strands.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Tag-Based ODF Connectivity -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-tags">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseTags" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-tag-multiple" style="color: #20c997;"></i> Tag-Based ODF Connectivity</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseTags" class="collapse show">
+                <div class="card-body">
+                    <p>
+                        When two ODF devices are <strong>not already connected by a RearPort cable</strong>, the plugin needs to
+                        determine whether they could still be patched together (i.e. a new short patch cable could be run between them).
+                        This is called a <strong>"virtual edge"</strong> in the graph. The plugin checks for virtual connectivity using:
+                    </p>
+                    <ul>
+                        <li><strong>Same rack</strong> — two ODFs in the same rack are always considered patchable.</li>
+                        <li><strong>Same room</strong> — if the racks have the same <code>rack_room_number</code> custom field value.</li>
+                        <li><strong>Matching tags</strong> — two ODFs sharing at least one tag are considered patchable (for explicit control across different racks/rooms).</li>
+                    </ul>
+                    <p>
+                        ODFs that <strong>already</strong> have a RearPort-to-RearPort cable between them are always connected in the graph — the virtual edge logic above only applies to pairs <em>without</em> an existing cable.
+                    </p>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>How It Works</h6>
+                            <ol>
+                                <li><strong>Create Tags</strong> in NetBox (<em>Organization → Tags</em>), e.g. <code>fiber-backbone</code>, <code>floor-distribution</code>.</li>
+                                <li><strong>Apply Tags</strong> to your ODF devices — two ODFs with at least one matching tag are considered connectable.</li>
+                                <li><strong>Test</strong> by running a path search; the BFS will use tag matches as graph edges.</li>
+                            </ol>
+
+                            <h6 class="mt-3">Graph Edge Priority</h6>
+                            <table class="table table-sm table-bordered">
+                                <tr><td>1.</td><td>RearPort-to-RearPort cable exists</td><td><span class="badge bg-success">Physical cable</span></td></tr>
+                                <tr><td>2.</td><td>Same rack (both ODFs in one rack)</td><td><span class="badge bg-info">Virtual edge</span></td></tr>
+                                <tr><td>3.</td><td>Same room (<code>rack_room_number</code> match)</td><td><span class="badge bg-info">Virtual edge</span></td></tr>
+                                <tr><td>4.</td><td>Matching device tags</td><td><span class="badge bg-primary">Virtual edge</span></td></tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Example Tag Strategy</h6>
+                            <pre class="bg-dark text-light p-3 rounded small">
+# Backbone ODFs (can interconnect across buildings)
+ODF-Building-A  →  tags: [fiber-backbone]
+ODF-Building-B  →  tags: [fiber-backbone]
+ODF-Datacenter  →  tags: [fiber-backbone]
+
+# Floor distribution ODFs
+ODF-Floor-1  →  tags: [floor-dist]
+ODF-Floor-2  →  tags: [floor-dist]
+
+# Building interconnects
+ODF-MDF-A  →  tags: [building-interconnect]
+ODF-MDF-B  →  tags: [building-interconnect]</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: SVG Visualization -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-screenshot">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseSvg" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-file-image text-info"></i> SVG Cable Trace Visualization</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseSvg" class="collapse show">
+                <div class="card-body">
+                    <p>
+                        The plugin generates SVG diagrams that match NetBox's built-in cable trace style.
+                        Every element is <strong>clickable</strong> — click a device, port, or cable to jump to its NetBox page.
+                    </p>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Visual Elements</h6>
+                            <table class="table table-sm table-bordered">
+                                <thead><tr><th>Element</th><th>Colour</th><th>Meaning</th></tr></thead>
+                                <tbody>
+                                    <tr>
+                                        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#9e9e9e;vertical-align:middle;"></span> Device Box</td>
+                                        <td>Device role colour</td>
+                                        <td>Shows name, model, site/location/rack</td>
+                                    </tr>
+                                    <tr>
+                                        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#f0f0f0;border:1px solid #ccc;vertical-align:middle;"></span> FrontPort</td>
+                                        <td>Light grey</td>
+                                        <td>Customer / user-facing port</td>
+                                    </tr>
+                                    <tr>
+                                        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#4caf50;vertical-align:middle;"></span> RearPort</td>
+                                        <td>Green</td>
+                                        <td>Infrastructure / backbone port</td>
+                                    </tr>
+                                    <tr>
+                                        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#f4e542;vertical-align:middle;"></span> SMF Cable</td>
+                                        <td>Yellow</td>
+                                        <td>Singlemode fiber connection</td>
+                                    </tr>
+                                    <tr>
+                                        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#ff9800;vertical-align:middle;"></span> MMF Cable</td>
+                                        <td>Orange</td>
+                                        <td>Multimode fiber connection</td>
+                                    </tr>
+                                    <tr>
+                                        <td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:#9e9e9e;vertical-align:middle;"></span> Default Cable</td>
+                                        <td>Grey</td>
+                                        <td>Untyped or copper cable</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Features</h6>
+                            <ul>
+                                <li><strong>Dark mode support</strong> — SVG adapts automatically via CSS variables.</li>
+                                <li><strong>Fan-in / fan-out lines</strong> — show duplex FrontPort-to-RearPort mapping.</li>
+                                <li><strong>Cable shadow</strong> — dark outline behind cable lines for visibility.</li>
+                                <li><strong>Downloadable</strong> — click "Download SVG" to save the diagram.</li>
+                                <li><strong>Stored with path</strong> — saved SVGs are viewable later from the home dashboard.</li>
+                            </ul>
+
+                            <div class="diagram-placeholder mt-3">
+                                <i class="mdi mdi-image-area"></i>
+                                <strong>Example Output</strong>
+                                <p class="mb-0 small text-muted">
+                                    After calculating a path, the SVG trace appears on the left side of the results page.
+                                    Each device shows its role colour, and cables are drawn with shadow borders and type-based colours.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Custom Fields & Cable Tracking -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-fields">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseFields" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-form-textbox text-warning"></i> Custom Fields &amp; Cable Tracking</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseFields" class="collapse show">
+                <div class="card-body">
+                    <p>When a path is saved, the plugin creates Cable objects in NetBox with these custom fields:</p>
+
+                    <table class="table table-sm table-bordered">
+                        <thead><tr><th>Custom Field</th><th>Type</th><th>Purpose</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td><code>fiber_path_request_id</code></td>
+                                <td>Text</td>
+                                <td>Unique UUID grouping all cables of one path. Use this in NetBox filters to find all cables in a path.</td>
+                            </tr>
+                            <tr>
+                                <td><code>fiber_path_segment_order</code></td>
+                                <td>Integer</td>
+                                <td>Position of the cable within the path (1, 2, 3…).</td>
+                            </tr>
+                            <tr>
+                                <td><code>fiber_path_length</code></td>
+                                <td>Integer</td>
+                                <td>Total number of cable segments in the complete path.</td>
+                            </tr>
+                            <tr>
+                                <td><code>fiber_path_svg_data</code></td>
+                                <td>Text</td>
+                                <td>Stored SVG XML for the cable trace visualization (on the first cable).</td>
+                            </tr>
+                            <tr>
+                                <td><code>fiber_path_source_device</code></td>
+                                <td>Text</td>
+                                <td>Name of the source device for quick reference.</td>
+                            </tr>
+                            <tr>
+                                <td><code>fiber_path_dest_device</code></td>
+                                <td>Text</td>
+                                <td>Name of the destination device for quick reference.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="alert alert-info mb-0">
+                        <i class="mdi mdi-magnify"></i>
+                        <strong>Finding cables:</strong> In the NetBox cable list, filter by
+                        <code>cf_fiber_path_request_id = &lt;UUID&gt;</code> to see all cables belonging to a specific fiber path.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Site Preferences -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseSitePrefs" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-cog text-secondary"></i> User Site Preferences</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseSitePrefs" class="collapse show">
+                <div class="card-body">
+                    <p>
+                        Each user can select which sites they work with. This filters both the <strong>source and destination device dropdowns</strong>
+                        and the recent paths dashboard to show only your preferred sites.
+                    </p>
+                    <ul>
+                        <li>Open <strong>Settings</strong> (gear icon <i class="mdi mdi-cog"></i> in the nav bar).</li>
+                        <li>Check the sites you need.</li>
+                        <li>Click <strong>Save Preferences</strong>.</li>
+                        <li>If no sites are selected, all sites are shown (backward compatible).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Troubleshooting -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-troubleshoot">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseTroubleshoot" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-wrench text-warning"></i> Troubleshooting</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseTroubleshoot" class="collapse show">
+                <div class="card-body">
+
+                    <div class="accordion" id="troubleshootAccordion">
+
+                        <!-- Issue 1 -->
+                        <div class="accordion-item">
+                            <h6 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ts1">
+                                    "No path found" — what went wrong?
+                                </button>
+                            </h6>
+                            <div id="ts1" class="accordion-collapse collapse" data-bs-parent="#troubleshootAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li><strong>Max Jumps too low</strong> — try increasing to 5–8.</li>
+                                        <li><strong>Missing cables</strong> — ensure RearPort-to-RearPort cables exist between ODFs.</li>
+                                        <li><strong>Fiber type mismatch</strong> — cables in the path must all match (e.g. all <code>smf*</code> or all <code>mmf*</code>).</li>
+                                        <li><strong>All ports occupied</strong> — free up FrontPorts on intermediate ODFs.</li>
+                                        <li><strong>Cable with no type</strong> — cables with <code>type=None</code> are invisible to the fiber graph. Set a fiber type on them.</li>
+                                        <li><strong>Source has no FrontPorts</strong> — if the source device is a switch (not an ODF), select the first ODF in the chain as source instead.</li>
+                                    </ul>
+                                    <p class="mb-0 text-muted small">A diagnostic panel appears when no path is found, listing the specific reasons.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Issue 2 -->
+                        <div class="accordion-item">
+                            <h6 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ts2">
+                                    Destination ODFs not appearing in the dropdown
+                                </button>
+                            </h6>
+                            <div id="ts2" class="accordion-collapse collapse" data-bs-parent="#troubleshootAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Check your <strong>Site Preferences</strong> (Settings → select the site the ODF belongs to).</li>
+                                        <li>Ensure the device has the <kbd>odf</kbd> role slug.</li>
+                                        <li>Verify the ODF has at least one <strong>free FrontPort</strong>.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Issue 3 -->
+                        <div class="accordion-item">
+                            <h6 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ts3">
+                                    Save failed / cable creation error
+                                </button>
+                            </h6>
+                            <div id="ts3" class="accordion-collapse collapse" data-bs-parent="#troubleshootAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Check your NetBox <strong>permissions</strong> — you need <code>dcim.add_cable</code> and <code>dcim.change_cable</code>.</li>
+                                        <li>A port may already be cabled since you last ran the search — try again.</li>
+                                        <li>If cables were partially created, search for the request ID in the cable list and clean up.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Issue 4 -->
+                        <div class="accordion-item">
+                            <h6 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ts4">
+                                    SVG diagram not showing / broken
+                                </button>
+                            </h6>
+                            <div id="ts4" class="accordion-collapse collapse" data-bs-parent="#troubleshootAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Ensure the <code>svgwrite</code> Python library is installed: <code>pip install svgwrite</code>.</li>
+                                        <li>Check the NetBox logs for SVG generation errors.</li>
+                                        <li>Paths saved before SVG support was added will not have diagrams.</li>
+                                        <li>Try a different browser if the SVG doesn't render.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Issue 5 -->
+                        <div class="accordion-item">
+                            <h6 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ts5">
+                                    Custom fields missing after upgrade
+                                </button>
+                            </h6>
+                            <div id="ts5" class="accordion-collapse collapse" data-bs-parent="#troubleshootAccordion">
+                                <div class="accordion-body">
+                                    <p>Re-run the custom field creation from the Django shell:</p>
+                                    <pre class="bg-dark text-light p-2 rounded mb-0"><code>python manage.py shell
+>>> from netbox_recommend_fiber_path.models import create_custom_fields
+>>> create_custom_fields()
+>>> exit()</code></pre>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div><!-- /accordion -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Screenshots / How It Looks -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card doc-screenshot">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseScreenshots" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-monitor-screenshot text-info"></i> Screenshots — How It Looks</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseScreenshots" class="collapse show">
+                <div class="card-body">
+                    <p class="text-muted">
+                        Below are reference screenshots showing the plugin in action.
+                        To add your own screenshots, place image files in
+                        <code>netbox_recommend_fiber_path/static/netbox_recommend_fiber_path/img/</code>
+                        and update the <code>&lt;img&gt;</code> tags.
+                    </p>
+
+                    <div class="row g-4">
+                        <!-- Screenshot 1: Home Dashboard -->
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><strong>1. Home Dashboard</strong></div>
+                                <div class="card-body">
+                                    <div class="diagram-placeholder">
+                                        <i class="mdi mdi-view-dashboard"></i>
+                                        <p class="mb-1"><strong>Home page with recent paths</strong></p>
+                                        <small>Shows recently created fiber paths with request IDs, source/destination devices, fiber type, and links to view cables or SVG.</small>
+                                        <!-- Replace with actual screenshot:
+                                        <img src="{% static 'netbox_recommend_fiber_path/img/home_dashboard.png' %}" class="img-fluid rounded" alt="Home Dashboard"> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Screenshot 2: Path Form -->
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><strong>2. Path Calculation Form</strong></div>
+                                <div class="card-body">
+                                    <div class="diagram-placeholder">
+                                        <i class="mdi mdi-form-select"></i>
+                                        <p class="mb-1"><strong>Recommend Path form</strong></p>
+                                        <small>Source device, destination ODF, max jumps, fiber type, strand count, and two-paths toggle.</small>
+                                        <!-- Replace with actual screenshot:
+                                        <img src="{% static 'netbox_recommend_fiber_path/img/recommend_form.png' %}" class="img-fluid rounded" alt="Recommend Form"> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Screenshot 3: Results with SVG -->
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><strong>3. Path Results with SVG Trace</strong></div>
+                                <div class="card-body">
+                                    <div class="diagram-placeholder">
+                                        <i class="mdi mdi-file-image"></i>
+                                        <p class="mb-1"><strong>SVG cable trace + port list</strong></p>
+                                        <small>
+                                            Left: NetBox-style SVG diagram showing devices (coloured by role), FrontPorts (light), RearPorts (green), cables (yellow/orange).
+                                            Right: ordered port list with save button.
+                                        </small>
+                                        <!-- Replace with actual screenshot:
+                                        <img src="{% static 'netbox_recommend_fiber_path/img/path_results.png' %}" class="img-fluid rounded" alt="Path Results"> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Screenshot 4: Saved SVG View -->
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><strong>4. Saved Path SVG View</strong></div>
+                                <div class="card-body">
+                                    <div class="diagram-placeholder">
+                                        <i class="mdi mdi-eye"></i>
+                                        <p class="mb-1"><strong>Stored SVG visualization</strong></p>
+                                        <small>After saving, visit this page to view or download the SVG. Shows path info, cable count, and the complete trace diagram.</small>
+                                        <!-- Replace with actual screenshot:
+                                        <img src="{% static 'netbox_recommend_fiber_path/img/saved_svg.png' %}" class="img-fluid rounded" alt="Saved SVG"> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Screenshot 5: No path diagnostic -->
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><strong>5. No Path Found — Diagnostic</strong></div>
+                                <div class="card-body">
+                                    <div class="diagram-placeholder">
+                                        <i class="mdi mdi-alert-circle-outline"></i>
+                                        <p class="mb-1"><strong>Diagnostic panel</strong></p>
+                                        <small>When no path exists, the plugin shows a detailed diagnostic: reasons, neighbour counts, graph size, and suggestions.</small>
+                                        <!-- Replace with actual screenshot:
+                                        <img src="{% static 'netbox_recommend_fiber_path/img/no_path_diagnostic.png' %}" class="img-fluid rounded" alt="No Path Diagnostic"> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Screenshot 6: Settings -->
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><strong>6. Site Preferences Settings</strong></div>
+                                <div class="card-body">
+                                    <div class="diagram-placeholder">
+                                        <i class="mdi mdi-cog"></i>
+                                        <p class="mb-1"><strong>User site preferences</strong></p>
+                                        <small>Select which sites you want to see in the destination ODF dropdown. Searchable, with select all/none.</small>
+                                        <!-- Replace with actual screenshot:
+                                        <img src="{% static 'netbox_recommend_fiber_path/img/settings.png' %}" class="img-fluid rounded" alt="Settings"> -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- SECTION: Keyboard shortcuts & tips -->
+    <!-- =============================================================== -->
+    <div class="doc-section">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseTips" aria-expanded="true">
+                <h5 class="mb-0"><i class="mdi mdi-lightbulb-on-outline text-primary"></i> Tips &amp; Best Practices</h5>
+                <i class="mdi mdi-chevron-down collapse-icon"></i>
+            </div>
+            <div id="collapseTips" class="collapse show">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Planning</h6>
+                            <ul>
+                                <li>Ensure all ODF devices are documented with correct FrontPort/RearPort counts.</li>
+                                <li>Set cable types on <strong>all</strong> inter-ODF cables — cables with <code>type=None</code> are invisible to the algorithm.</li>
+                                <li>Use tags for explicit ODF connectivity when location-based fallback isn't sufficient.</li>
+                                <li>Start with low Max Jumps (3) and increase if no path is found.</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>After Saving</h6>
+                            <ul>
+                                <li>All cables in a path share the same <code>fiber_path_request_id</code> — use this to filter.</li>
+                                <li>Each saved cable also records segment order, strand count, creator, and the stored SVG diagram in custom fields.</li>
+                                <li>Downloaded SVGs can be shared or embedded in documentation.</li>
+                                <li>Regularly audit cables with no type using NetBox's cable list filters.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center text-muted mt-4 mb-3">
+        <small>
+            Fiber Path Recommender v4.5.0 &middot; MIT License &middot;
+            <a href="https://github.com/PavoHome/Netbox-Recommended-Fiber-Path" target="_blank">GitHub Repository</a>
+        </small>
+    </div>
+
+</div><!-- /container-fluid -->
+
+<script>
+// Toggle collapse-icon rotation on card headers
+document.querySelectorAll('.doc-section .card-header[data-bs-toggle="collapse"]').forEach(function(header) {
+    var targetId = header.getAttribute('data-bs-target');
+    var target = document.querySelector(targetId);
+    if (target) {
+        target.addEventListener('hide.bs.collapse', function() {
+            header.classList.add('collapsed');
+        });
+        target.addEventListener('show.bs.collapse', function() {
+            header.classList.remove('collapsed');
+        });
+    }
+});
+</script>
+{% endblock %}

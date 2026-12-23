@@ -1,0 +1,171 @@
+{% extends 'base/layout.html' %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4">
+        Fiber Path Visualization
+        <a href="{% url 'plugins:netbox_recommend_fiber_path:documentation' %}" class="btn btn-outline-info btn-sm ms-2" title="Plugin Documentation">
+            <i class="mdi mdi-information-outline"></i> Help
+        </a>
+    </h2>
+    
+    {% if error %}
+        <div class="alert alert-danger">
+            <strong>Error:</strong> {{ error }}
+        </div>
+        <a href="{% url 'plugins:netbox_recommend_fiber_path:home' %}" class="btn btn-primary">
+            <i class="mdi mdi-arrow-left"></i> Back to Home
+        </a>
+    {% else %}
+        <!-- Path Information -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Path Information</h5>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-sm">
+                            <tr>
+                                <th>Path ID:</th>
+                                <td><code>{{ request_id }}</code></td>
+                            </tr>
+                            {% if path_info.strand_count %}
+                            <tr>
+                                <th>Strand Count:</th>
+                                <td>
+                                    {{ path_info.strand_count }} strand{{ path_info.strand_count|pluralize }}
+                                    <small class="text-muted">
+                                        ({% if path_info.strand_count == 1 %}Simplex - BiDi SFPs{% else %}Duplex - Standard{% endif %})
+                                    </small>
+                                </td>
+                            </tr>
+                            {% endif %}
+                            {% if path_info.path_length %}
+                            <tr>
+                                <th>Path Length:</th>
+                                <td>{{ path_info.path_length }} segment{{ path_info.path_length|pluralize }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <th>Cable Count:</th>
+                                <td>{{ cable_count }}</td>
+                            </tr>
+                            {% if source_device or source_device_name %}
+                            <tr>
+                                <th>Source Device:</th>
+                                <td>
+                                    {% if source_device %}
+                                        <a href="{% url 'dcim:device' pk=source_device.pk %}">{{ source_device.name }}</a>
+                                    {% else %}
+                                        {{ source_device_name }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                            {% if destination_device or dest_device_name %}
+                            <tr>
+                                <th>Destination Device:</th>
+                                <td>
+                                    {% if destination_device %}
+                                        <a href="{% url 'dcim:device' pk=destination_device.pk %}">{{ destination_device.name }}</a>
+                                    {% else %}
+                                        {{ dest_device_name }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Actions</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if path_description %}
+                        <p><strong>Description:</strong> {{ path_description }}</p>
+                        {% endif %}
+                        <div class="btn-group" role="group">
+                            <a href="{% url 'plugins:netbox_recommend_fiber_path:home' %}" class="btn btn-secondary">
+                                <i class="mdi mdi-arrow-left"></i> Back to Home
+                            </a>
+                            <a href="{% url 'plugins:netbox_recommend_fiber_path:recommend_fiber_path' %}" class="btn btn-primary">
+                                <i class="mdi mdi-plus"></i> Create New Path
+                            </a>
+                        </div>
+                        {% if svg_data %}
+                        <div class="mt-3">
+                            <button class="btn btn-success" onclick="downloadSVG()">
+                                <i class="mdi mdi-download"></i> Download SVG
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SVG Visualization -->
+        {% if svg_data %}
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Path Visualization</h5>
+            </div>
+            <div class="card-body">
+                <div class="fiber-path-svg text-center my-3">
+                    {{ svg_data|safe }}
+                </div>
+                <div class="text-center">
+                    <button class="btn btn-outline-primary my-3" onclick="downloadSVG()">
+                        <i class="mdi mdi-file-download"></i> Download SVG
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-warning">
+            <i class="mdi mdi-alert"></i>
+            <strong>No SVG data available:</strong> 
+            {% if path_info.fiber_path_svg_data is not None %}
+                SVG visualization could not be generated for this path due to missing or invalid port data.
+            {% else %}
+                This fiber path was created before SVG visualization was implemented.
+            {% endif %}
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% if svg_data %}
+<script>
+function downloadSVG() {
+    // Scope to the fiber path diagram so we never grab a NetBox navbar/logo SVG
+    const svgElement = document.querySelector('.fiber-path-svg svg');
+    if (!svgElement) {
+        alert('No SVG found to download');
+        return;
+    }
+    
+    // Get SVG as string
+    const svgData = new XMLSerializer().serializeToString(svgElement);
+    
+    // Create blob and download
+    const blob = new Blob([svgData], { type: 'image/svg+xml' });
+    const url = window.URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `fiber-path-${new Date().getTime()}.svg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    window.URL.revokeObjectURL(url);
+}
+</script>
+{% endif %}
+
+{% endblock %}
