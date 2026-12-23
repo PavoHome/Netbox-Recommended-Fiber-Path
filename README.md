@@ -198,13 +198,6 @@ For optimal pathfinding results, ensure:
 
 ---
 
-## 📖 Documentation
-
-- **[User Guide](USER_GUIDE.md)** — Detailed walkthroughs and common deployment scenarios
-- **[Technical Documentation](TECHNICAL_DOCUMENTATION.md)** — Architecture, algorithms, and developer reference
-
----
-
 ## 🤝 Contributing
 
 Pull requests are welcome! Please ensure you have read [CONTRIBUTING.md](CONTRIBUTING.md).
